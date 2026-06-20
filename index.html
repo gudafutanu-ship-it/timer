@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2563eb">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="仕事タイマー">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#111827">
+  <title>仕事タイマー</title>
+  <style>
+    :root{
+      --bg:#0f172a;
+      --card:#111827;
+      --card2:#1f2937;
+      --text:#f9fafb;
+      --muted:#9ca3af;
+      --line:#374151;
+      --accent:#38bdf8;
+      --green:#22c55e;
+      --orange:#f59e0b;
+      --red:#ef4444;
+      --blue:#3b82f6;
+    }
+    *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+    html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,"Hiragino Sans",Meiryo,sans-serif;}
+    body{padding:calc(env(safe-area-inset-top) + 14px) 14px calc(env(safe-area-inset-bottom) + 18px);}
+    .app{max-width:520px;margin:0 auto;}
+    .top{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:10px;}
+    h1{font-size:19px;margin:0;font-weight:800;letter-spacing:.03em;}
+    .hint{font-size:12px;color:var(--muted);}
+    .tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0;}
+    button,input{font:inherit;}
+    button{border:0;border-radius:16px;padding:15px 12px;font-weight:800;color:var(--text);background:var(--card2);box-shadow:0 8px 18px rgba(0,0,0,.18);cursor:pointer;}
+    button:active{transform:translateY(1px);filter:brightness(.94);}
+    .tab.active{background:var(--accent);color:#062033;}
+    .panel{background:linear-gradient(180deg,#111827,#0b1220);border:1px solid var(--line);border-radius:24px;padding:18px;box-shadow:0 18px 40px rgba(0,0,0,.28);}
+    .display{font-variant-numeric:tabular-nums;font-size:clamp(54px,15vw,82px);font-weight:900;letter-spacing:-.05em;text-align:center;margin:12px 0 8px;line-height:1.05;}
+    .subdisplay{text-align:center;color:var(--muted);font-size:13px;min-height:20px;margin-bottom:14px;}
+    .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 10px;}
+    .controls.three{grid-template-columns:1fr 1fr 1fr;}
+    .start{background:var(--green);color:#052e16;}
+    .pause{background:var(--orange);color:#422006;}
+    .reset{background:#334155;color:#fff;}
+    .lap{background:var(--blue);color:#eff6ff;}
+    .danger{background:var(--red);color:#fff;}
+    .inputs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:14px 0 10px;}
+    .field{background:#0b1220;border:1px solid var(--line);border-radius:16px;padding:10px 8px;text-align:center;}
+    .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;}
+    .field input{width:100%;background:transparent;border:0;color:var(--text);font-size:26px;font-weight:800;text-align:center;outline:none;}
+    .field input::-webkit-outer-spin-button,.field input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+    .sectionTitle{display:flex;justify-content:space-between;align-items:center;margin:18px 2px 8px;color:#e5e7eb;font-weight:800;font-size:14px;}
+    .smallBtn{font-size:12px;padding:8px 10px;border-radius:12px;background:#334155;color:#e5e7eb;box-shadow:none;}
+    .list{display:flex;flex-direction:column;gap:8px;max-height:260px;overflow:auto;padding-bottom:2px;}
+    .item{display:flex;justify-content:space-between;gap:10px;background:#0b1220;border:1px solid #263244;border-radius:14px;padding:10px 12px;font-size:14px;}
+    .item .time{font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;}
+    .item .date{color:var(--muted);font-size:12px;text-align:right;}
+    .empty{color:var(--muted);text-align:center;font-size:13px;padding:18px 0;border:1px dashed var(--line);border-radius:14px;}
+    .alerting{animation:flash .65s infinite;}
+    @keyframes flash{0%,100%{background:#450a0a;}50%{background:#7f1d1d;}}
+    .footer{color:var(--muted);font-size:12px;text-align:center;margin-top:14px;line-height:1.6;}
+    .hidden{display:none!important;}
+  </style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="top">
+    <h1>仕事タイマー</h1>
+    <div class="hint" id="statusText">待機中</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" id="countUpTab">加算</button>
+    <button class="tab" id="countDownTab">減算</button>
+  </div>
+
+  <div class="panel">
+    <div class="display" id="display">00:00:00</div>
+    <div class="subdisplay" id="subdisplay">開始ボタンで計測します</div>
+
+    <div id="downInputs" class="inputs hidden">
+      <div class="field"><label>時間</label><input id="inHour" type="number" min="0" max="99" inputmode="numeric" value="0"></div>
+      <div class="field"><label>分</label><input id="inMin" type="number" min="0" max="59" inputmode="numeric" value="5"></div>
+      <div class="field"><label>秒</label><input id="inSec" type="number" min="0" max="59" inputmode="numeric" value="0"></div>
+    </div>
+
+    <div class="controls three">
+      <button class="start" id="startBtn">開始</button>
+      <button class="pause" id="pauseBtn">一時停止</button>
+      <button class="reset" id="resetBtn">リセット</button>
+    </div>
+    <div class="controls">
+      <button class="lap" id="lapBtn">ラップ</button>
+      <button class="danger" id="saveBtn">記録保存</button>
+    </div>
+
+    <div class="sectionTitle">
+      <span id="logTitle">ラップ記録</span>
+      <button class="smallBtn" id="clearBtn">記録削除</button>
+    </div>
+    <div class="list" id="logList"></div>
+  </div>
+
+  <div class="footer">
+    iPhoneで別アプリに移動して戻っても、開始時刻との差でなるべく正確に再計算します。<br>
+    ホーム画面に追加するとアプリ風に使えます。
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const app = $('app'), display = $('display'), subdisplay = $('subdisplay'), statusText = $('statusText');
+  const countUpTab = $('countUpTab'), countDownTab = $('countDownTab'), downInputs = $('downInputs');
+  const startBtn = $('startBtn'), pauseBtn = $('pauseBtn'), resetBtn = $('resetBtn'), lapBtn = $('lapBtn'), saveBtn = $('saveBtn'), clearBtn = $('clearBtn');
+  const inHour = $('inHour'), inMin = $('inMin'), inSec = $('inSec'), logList = $('logList'), logTitle = $('logTitle');
+
+  const KEY = 'work_stopwatch_timer_v1';
+  let state = {
+    mode:'up', running:false, startAt:0, elapsedBefore:0,
+    duration:5*60*1000, remainingBefore:5*60*1000,
+    alarmed:false, logs:[], laps:[]
+  };
+  let timer = null;
+  let audioCtx = null;
+
+  function now(){ return Date.now(); }
+  function pad(n){ return String(n).padStart(2,'0'); }
+  function fmt(ms){
+    ms = Math.max(0, Math.floor(ms/1000)*1000);
+    const total = Math.floor(ms/1000);
+    const h = Math.floor(total/3600);
+    const m = Math.floor((total%3600)/60);
+    const s = total%60;
+    return `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+  function datetime(){
+    const d = new Date();
+    return `${d.getFullYear()}/${pad(d.getMonth()+1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function currentElapsed(){
+    if(state.mode !== 'up') return 0;
+    return state.running ? state.elapsedBefore + (now() - state.startAt) : state.elapsedBefore;
+  }
+  function currentRemaining(){
+    if(state.mode !== 'down') return 0;
+    return state.running ? Math.max(0, state.remainingBefore - (now() - state.startAt)) : state.remainingBefore;
+  }
+  function getInputDuration(){
+    let h = Math.max(0, parseInt(inHour.value || '0',10));
+    let m = Math.min(59, Math.max(0, parseInt(inMin.value || '0',10)));
+    let s = Math.min(59, Math.max(0, parseInt(inSec.value || '0',10)));
+    inHour.value = h; inMin.value = m; inSec.value = s;
+    return ((h*3600)+(m*60)+s)*1000;
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(state)); }catch(e){}
+  }
+  function load(){
+    try{
+      const raw = localStorage.getItem(KEY);
+      if(raw){ state = Object.assign(state, JSON.parse(raw)); }
+    }catch(e){}
+  }
+  function unlockAudio(){
+    if(!audioCtx){
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if(Ctx) audioCtx = new Ctx();
+    }
+    if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+  }
+  function beep(){
+    unlockAudio();
+    if(!audioCtx) return;
+    const t = audioCtx.currentTime;
+    for(let i=0;i<4;i++){
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine'; osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.0001, t+i*0.28);
+      gain.gain.exponentialRampToValueAtTime(0.3, t+i*0.28+0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t+i*0.28+0.18);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(t+i*0.28); osc.stop(t+i*0.28+0.2);
+    }
+    if(navigator.vibrate) navigator.vibrate([250,120,250]);
+  }
+  function setMode(mode){
+    if(state.running) pause();
+    state.mode = mode;
+    state.alarmed = false;
+    app.classList.remove('alerting');
+    countUpTab.classList.toggle('active', mode==='up');
+    countDownTab.classList.toggle('active', mode==='down');
+    downInputs.classList.toggle('hidden', mode!=='down');
+    logTitle.textContent = mode==='up' ? 'ラップ記録' : '保存記録';
+    lapBtn.disabled = mode !== 'up';
+    lapBtn.style.opacity = mode === 'up' ? '1' : '.45';
+    update(); save(); renderLogs();
+  }
+  function start(){
+    unlockAudio();
+    if(state.running) return;
+    app.classList.remove('alerting');
+    state.alarmed = false;
+    if(state.mode === 'down'){
+      if(state.remainingBefore <= 0 || state.remainingBefore === state.duration){
+        const d = getInputDuration();
+        state.duration = d;
+        state.remainingBefore = d;
+      }
+      if(state.remainingBefore <= 0){ subdisplay.textContent = '時間を入力してください'; return; }
+    }
+    state.running = true;
+    state.startAt = now();
+    statusText.textContent = '計測中';
+    tick(); save();
+  }
+  function pause(){
+    if(!state.running) return;
+    if(state.mode === 'up') state.elapsedBefore = currentElapsed();
+    if(state.mode === 'down') state.remainingBefore = currentRemaining();
+    state.running = false;
+    statusText.textContent = '一時停止';
+    update(); save();
+  }
+  function reset(){
+    state.running = false;
+    state.startAt = 0;
+    state.elapsedBefore = 0;
+    state.duration = getInputDuration();
+    state.remainingBefore = state.duration;
+    state.alarmed = false;
+    state.laps = [];
+    app.classList.remove('alerting');
+    statusText.textContent = '待機中';
+    update(); save(); renderLogs();
+  }
+  function lap(){
+    if(state.mode !== 'up') return;
+    const t = currentElapsed();
+    state.laps.unshift({kind:'lap', time:fmt(t), ms:t, date:datetime()});
+    save(); renderLogs();
+  }
+  function saveRecord(){
+    const time = state.mode === 'up' ? fmt(currentElapsed()) : fmt(state.duration - currentRemaining());
+    const label = state.mode === 'up' ? '加算' : '減算';
+    state.logs.unshift({kind:'record', label, time, date:datetime()});
+    state.logs = state.logs.slice(0,100);
+    save(); renderLogs();
+  }
+  function clearRecords(){
+    if(state.mode === 'up') state.laps = [];
+    state.logs = [];
+    save(); renderLogs();
+  }
+  function renderLogs(){
+    const rows = state.mode === 'up' ? [...state.laps, ...state.logs] : state.logs;
+    logList.innerHTML = '';
+    if(!rows.length){
+      logList.innerHTML = `<div class="empty">まだ記録はありません</div>`;
+      return;
+    }
+    rows.forEach((r, i) => {
+      const div = document.createElement('div');
+      div.className = 'item';
+      const name = r.kind === 'lap' ? `ラップ ${rows.length - i}` : (r.label || '記録');
+      div.innerHTML = `<div><div>${name}</div><div class="time">${r.time}</div></div><div class="date">${r.date || ''}</div>`;
+      logList.appendChild(div);
+    });
+  }
+  function syncInputs(){
+    const total = Math.floor((state.duration || 0)/1000);
+    inHour.value = Math.floor(total/3600);
+    inMin.value = Math.floor((total%3600)/60);
+    inSec.value = total%60;
+  }
+  function update(){
+    if(state.mode === 'up'){
+      const e = currentElapsed();
+      display.textContent = fmt(e);
+      subdisplay.textContent = state.running ? '加算ストップウォッチ計測中' : (e ? '一時停止中または再開できます' : '開始ボタンで計測します');
+    }else{
+      const r = currentRemaining();
+      display.textContent = fmt(r);
+      if(state.running){
+        subdisplay.textContent = '減算タイマー計測中';
+        if(r <= 0 && !state.alarmed){
+          state.running = false;
+          state.remainingBefore = 0;
+          state.alarmed = true;
+          statusText.textContent = '時間です';
+          app.classList.add('alerting');
+          beep();
+          save();
+        }
+      }else{
+        subdisplay.textContent = r <= 0 ? '時間です。リセットで戻します' : '開始ボタンでカウントダウンします';
+      }
+    }
+    statusText.textContent = state.running ? '計測中' : (state.alarmed ? '時間です' : statusText.textContent);
+  }
+  function tick(){
+    update();
+    if(state.running){ timer = setTimeout(tick, 250); }
+  }
+  function resumeScreen(){
+    update();
+    if(state.running){ clearTimeout(timer); tick(); }
+  }
+
+  countUpTab.addEventListener('click', () => setMode('up'));
+  countDownTab.addEventListener('click', () => setMode('down'));
+  startBtn.addEventListener('click', start);
+  pauseBtn.addEventListener('click', pause);
+  resetBtn.addEventListener('click', reset);
+  lapBtn.addEventListener('click', lap);
+  saveBtn.addEventListener('click', saveRecord);
+  clearBtn.addEventListener('click', clearRecords);
+  [inHour,inMin,inSec].forEach(inp => inp.addEventListener('change', () => {
+    if(!state.running){ state.duration = getInputDuration(); state.remainingBefore = state.duration; state.alarmed=false; app.classList.remove('alerting'); update(); save(); }
+  }));
+  document.addEventListener('visibilitychange', resumeScreen);
+  window.addEventListener('focus', resumeScreen);
+
+  load();
+  syncInputs();
+  setMode(state.mode || 'up');
+  resumeScreen();
+})();
+</script>
+</body>
+</html>
